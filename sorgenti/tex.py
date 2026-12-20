@@ -32,16 +32,35 @@ al = np.uint8(255 * (.22 + .78 * fr)); g = np.where(fr[..., None] > .5, np.array
 g = Image.new('RGB', (256, 256), (14, 14, 15)); d = ImageDraw.Draw(g)
 for k in range(8): d.rectangle([6, k * 32 + 4, 249, k * 32 + 15], fill=(58, 60, 63)); d.rectangle([6, k * 32 + 15, 249, k * 32 + 18], fill=(90, 92, 95))
 save(g, 'mw_griglia', .06)
+g = Image.new('RGB', (128, 128), (7, 7, 8)); d = ImageDraw.Draw(g)                                  # wire mesh of the air intake under the belt
+for k in range(-4, 9): d.line([(k * 32, 0), (k * 32 + 128, 128)], fill=(46, 47, 50), width=7); d.line([(k * 32, 128), (k * 32 + 128, 0)], fill=(46, 47, 50), width=7)
+save(g, 'mw_rete', .04)
+# rain for the plain graphics modes and the original OMSI 2 (openOMSI draws its own drops): one metre of glass a tile
+r_ = np.random.default_rng(77); n = 1024; al = np.zeros((n, n)); lu = np.full((n, n), 120.0); yy, xx = np.mgrid[-40:41, -40:41]
+def goccia(cx, cy, ra, al_=1.0):
+    e_ = np.hypot(xx / ra, yy / (ra * al_)); h = np.clip((1 - e_) * 3, 0, 1) * (.45 + .55 * np.clip((e_ - .45) / .4, 0, 1)) * (e_ < 1); iy, ix = np.ix_((np.arange(-40, 41) + int(cy)) % n, (np.arange(-40, 41) + int(cx)) % n); k = h > al[iy, ix]; al[iy, ix] = np.maximum(al[iy, ix], h); lu[iy, ix] = np.where(k, np.clip(105 + 60 * yy / (ra * al_) + 150 * (np.hypot(xx / ra + .30, yy / (ra * al_) + .35) < .22), 40, 255), lu[iy, ix])
+for _ in range(2600): goccia(*r_.uniform(0, n, 2), r_.uniform(1.5, 3.6))
+for _ in range(420): goccia(*r_.uniform(0, n, 2), r_.uniform(4, 8), r_.uniform(1, 1.35))
+for _ in range(9):
+    x_, y_ = r_.uniform(0, n, 2)
+    for t in range(int(r_.uniform(40, 190))): x_ += r_.normal(0, .35); goccia(x_, y_ + t * 2, r_.uniform(1.6, 2.4), 1.4)
+    goccia(x_, y_ + t * 2, 6.5, 1.5)
+save(Image.fromarray(np.uint8(np.repeat(lu[..., None], 3, 2) * [.97, 1.0, 1.03]).clip(0, 255)), 'mw_pioggia', Image.fromarray(np.uint8(al * 95)))
 # wheels
 def disc(n, bg): return Image.new('RGB', (n, n), bg)
 g = disc(1024, (20, 20, 21)); d = ImageDraw.Draw(g)
 for r, c in ((505, (24, 24, 25)), (480, (36, 36, 37)), (474, (26, 26, 27)), (372, (40, 40, 41)), (366, (27, 27, 28)), (318, (18, 18, 18))): d.ellipse([512 - r, 512 - r, 512 + r, 512 + r], fill=c)
 for k in range(72): a = 2 * pi * k / 72; d.line([(512 + 488 * cos(a), 512 + 488 * sin(a)), (512 + 512 * cos(a), 512 + 512 * sin(a))], fill=(10, 10, 10), width=8)
-save(g, 'mw_gomma', .0)
+def terra(g, quanto, col, seme):
+    """dried road dust on a wheel: rings, patches and speckles"""
+    r = np.random.default_rng(seme); n = g.width; yy, xx = np.mgrid[0:n, 0:n]; R_ = np.hypot(xx - n / 2, yy - n / 2) / (n / 2); up = lambda m: np.asarray(Image.fromarray(np.uint8(r.uniform(0, 255, (m, m)))).resize((n, n), Image.BICUBIC), float) / 255
+    k = np.interp(R_, *quanto) * (.55 + .9 * up(9)) * (.75 + .5 * up(60)) * (.85 + .3 * up(n // 3)); k = np.clip(k, 0, .85)[..., None]; return Image.fromarray(np.uint8(np.clip(np.asarray(g, float) * (1 - k) + np.array(col, float) * k, 0, 255)))
+g = terra(g, ([0, .60, .64, .80, .93, 1], [.30, .34, .46, .30, .40, .52]), (104, 96, 84), 5); save(g, 'mw_gomma', .0)
 g = disc(1024, (122, 125, 128)); d = ImageDraw.Draw(g); R = lambda r: [512 - r * 512, 512 - r * 512, 512 + r * 512, 512 + r * 512]
 for r, c in ((1, (146, 149, 152)), (.94, (104, 107, 110)), (.90, (132, 135, 138)), (.60, (116, 119, 122)), (.42, (84, 86, 89)), (.36, (70, 72, 74)), (.12, (52, 53, 55))): d.ellipse(R(r), fill=c)
 for k in range(8):
     a = 2 * pi * k / 8; x, y = 512 + 512 * .745 * cos(a), 512 + 512 * .745 * sin(a); d.ellipse([x - 47, y - 47, x + 47, y + 47], fill=(120, 122, 125)); d.ellipse([x - 40, y - 40, x + 40, y + 40], fill=(14, 14, 15))
+g = terra(g, ([0, .34, .44, .62, .86, .93, 1], [.50, .44, .62, .40, .34, .60, .30]), (92, 78, 62), 8)
 save(Image.fromarray(np.uint8(np.clip(np.asarray(g.filter(ImageFilter.GaussianBlur(1)), float) * (.93 + .14 * np.asarray(Image.fromarray(np.uint8(rng.uniform(0, 255, (24, 24)))).resize((1024, 1024), Image.BICUBIC), float)[..., None] / 255), 0, 255))), 'mw_cerchio', .10)
 # ------------------------------------------------------------------ lamps (off / on)
 def lamps(on):

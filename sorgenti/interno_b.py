@@ -65,8 +65,8 @@ def bocchetta(F, u0, v0, u1, v1, n=5):
     for k in range(n): v = v0 + .005 + (v1 - v0 - .010) * (k + .5) / n; dash.quad(F.p(u0 + .005, v - .0045, .0055), F.p(u1 - .005, v - .0045, .0055), F.p(u1 - .005, v + .0030, .0005), F.p(u0 + .005, v + .0030, .0005), NP, two=True)
     um = (u0 + u1) / 2; F.box(dash, um - .0015, v0 + .005, 0, um + .0015, v1 - .005, .0045, NP)
 bocchetta(F_ip, .010, .090, .098, .152)
-# dimmer of the instruments and trip reset: little knobs under the dials
-for nm, u, v, ev, an in (('reostato', .122, .158, 'Luminosita_strumenti', ('rot', 'mw_reostato', -250)), ('azzera', .262, .0105, 'Azzera_parziale', ('tra', 'pt_azzera', -.004))):
+# dimmer of the instruments and trip reset: little knobs left of the speedometer (the reset sits higher than on the real bus: under the dial the steering column hid it from every seat position)
+for nm, u, v, ev, an in (('reostato', .122, .158, 'Luminosita_strumenti', ('rot', 'mw_reostato', -250)), ('azzera', .104, .172, 'Azzera_parziale', ('tra', 'pt_azzera', -.004))):
     m = M('k_' + nm); F_ip.lathe(m, [(0, .0078 if nm == 'reostato' else .0055), (.014, .0070 if nm == 'reostato' else .0048), (.015, 0)], u, v, NP, 14, .003); m.quad(*F_ip.q(u - .0008, v, u + .0008, v + .0045, .0186), 'mw_bianco_op.dds'); ctrl('k_' + nm, ev, [an], F_ip.p(u, v, 0), F_ip.n)
 # microphone on its gooseneck
 c = F_ip.p(.765, .212, 0); m = ctrl('microfono', 'Microfono', [('rot', 'pt_microfono', 4)], c, F_ip.U); m.tube(crom([c, c + [0, -.015, .05], c + [-.004, -.045, .12], c + [-.012, -.095, .165]], 9), .0045, NP, 6); m.tube([c + [-.012, -.093, .163], c + [-.013, -.103, .170], c + [-.016, -.122, .180], c + [-.018, -.136, .187]], [.008, .0145, .0145, .006], BLK, 10); dash.tube([c, c + F_ip.n * .012], .012, NP, 10)
@@ -130,13 +130,14 @@ P, Nn = rbox(0, -.026, -.010, .205, .150, .050, p=4.5, n=8, m=5); stw.grid(P, VC
 hp = Mesh('h'); P, Nn = rbox(0, .006, .008, .176, .096, .034, p=3.6, n=8, m=5); hp.grid(P, VO, N=Nn); hp.quad(*F_w.q(-.012, -.006, .012, .018, .0253), 'mw_clacson.dds')
 for nm, src in (('volante', stw), ('volante_clacson', hp)): m = M(nm); m.merge(src, MB); m.pv = SWC; m.axis = axw
 dash.tube([SWC - axw * d for d in (.030, .060, .20, .34, .42)] + [np.array([-.67, 5.385, 1.08])], [.050, .060, .062, .058, .048, .040], VC, 12); dash.tube([(-.67, 5.385 + .02 * i / 12, z) for i, z in enumerate(np.linspace(1.10, FLOOR, 13))], [.046 + (.010 if i % 2 else 0) + .02 * i / 12 for i in range(13)], BLK, 12)
-def leva(nm, dirx, diry, d, L, w, mat, ev, an, riga):
+def leva(nm, dirx, diry, d, L, w, mat, ev, an, riga, punta=None):
     """flat stalk on the column, pictograms on its blade"""
     c = SWC - axw * d; s = 1 if dirx > 0 else -1; D_ = np.array([dirx, 0., 0]) + Yw * diry; F_ = Fr(c, D_ * s, np.cross(axw, D_) * s); z = lambda l: .0085 + l * .10; m = M(nm); an_ = np.linspace(0, 2 * pi, 13)
     m.grid(np.array([[F_.p(s * l, h * f_(cos(t), .6), .0085 * f_(sin(t), .6) + l * .10) for l, h in ((.04, .010), (L * .55, .0095), (L * .62, w), (L, w * .92), (L + .004, w * .6))] for t in an_]), mat, flip=s < 0, closed_u=True); l0, l1 = (L * .64, L * .98) if s > 0 else (-L * .98, -L * .64)
     m.quad(F_.p(l0, -w * .8, z(abs(l0)) + .0006), F_.p(l1, -w * .8, z(abs(l1)) + .0006), F_.p(l1, w * .8, z(abs(l1)) + .0006), F_.p(l0, w * .8, z(abs(l0)) + .0006), 'mw_leve.dds', ((0, 1 - (riga + 1) / 4), (1, 1 - (riga + 1) / 4), (1, 1 - riga / 4), (0, 1 - riga / 4))); ctrl(nm, ev, an, c, axw)
+    if punta: M(nm + '_punta').grid(np.array([[F_.p(s * l, h * f_(cos(t), .7), .0075 * f_(sin(t), .7) + L * .10) for l, h in ((L + .002, w * .62), (L + .014, w * .62), (L + .017, w * .50), (L + .017, .0005))] for t in an_]), BLK, flip=s < 0, closed_u=True); ctrl(nm + '_punta', punta, an, c, axw)
 leva('leva_frecce', -1, .20, .075, .232, .0165, GR, 'Leva_frecce_e_abbaglianti', [('rot', 'leva_frecce', -11)], 0)
-leva('leva_tergi', 1, .02, .075, .232, .0165, GR, 'Leva_tergicristalli', [('rot', 'leva_tergi', -6)], 1)
+leva('leva_tergi', 1, .02, .075, .232, .0165, GR, 'Leva_tergicristalli', [('rot', 'leva_tergi', -6)], 1, 'Lavavetri')
 leva('leva_rallent', 1, -.42, .100, .205, .0140, NP, 'Leva_rallentatore', [('rot', 'leva_rallent', -5)], 2)
 # ignition key on the right of the column, with its blue tag
 kc = SWC - axw * .165 - Yw * .085 + np.array([.118, 0, 0]); X4 = mv(*kc); dash.tube([kc - [.020, 0, 0], kc + [.016, 0, 0]], [.020, .016], GR, 14); dash.tube([SWC - axw * .20 + [.03, 0, 0], kc - [.018, 0, 0]], [.030, .024], VC, 10); m = ctrl('chiave', 'Chiave', [('rot', 'chiave_pos', -45)], kc, (1, 0, 0)); m.box((.016, -.0013, -.004), (.030, .0013, .004), GR, M=X4); m.box((.030, -.003, -.014), (.056, .003, .014), NP, M=X4); m.box((.040, -.0015, -.062), (.0425, .0115, -.016), 'mw_targhetta_blu.dds', M=X4)

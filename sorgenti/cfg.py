@@ -10,13 +10,14 @@ A('Iveco MyWay 12 m - modello originale\n\n[CTC]\nColorscheme\nTexture\\Livree\n
 AMB = (255, 120, 24)
 for v, f, ww, rgb in (('display_ant_t', 'MyWay_LED', 512, AMB), ('display_lat_t', 'MyWay_LED', 512, AMB), ('display_int_t', 'MyWay_LED', 512, AMB), ('avm_riga1', 'MyWay_LCD', 512, (150, 255, 200)), ('avm_riga2', 'MyWay_LCD', 512, (150, 255, 200)), ('lcd_testo', 'MyWay_LCD', 256, (18, 26, 14)), ('ident', 'MyWay_TargaA', 512, (14, 15, 18)), ('ident', 'MyWay_TargaP', 512, (14, 15, 18)), *[('mw_num_t', 'MyWay_Numero', 256, c) for c in ((246, 246, 246), (20, 20, 22), (244, 158, 40), (74, 44, 40))], ('lcd_testo2', 'MyWay_LCD', 256, (18, 26, 14)), ('mw_ora', 'MyWay_LCD', 256, (255, 150, 40)), ('mw_km', 'MyWay_LCD', 256, (236, 236, 230))): txt(v, f, ww, 128 if v == 'ident' else 64, rgb)
 ENV = '[matl_envmap]\nmw_riflessi.bmp\n%s\n'
-def mat(t, i, lod=0, inside=False):
+def mat(t, i, lod=0, inside=False, pioggia='Rain_Window_Norm_Wetness'):
     s = f'\n[matl]\n{t}\n{i}\n'
     if t == 'mw_livrea.dds': s += ENV % .9
     elif t in ('mw_cerchio.dds', 'mw_fari.dds', 'mw_fari_ant.dds', 'mw_targa.dds'): s += ENV % (.8 if t != 'mw_targa.dds' else .35)
     elif t in ('mw_vetro.dds', 'mw_vetro_ant.dds'): s += ENV % .55 + '[matl_alpha]\n2\n'
     elif t == 'mw_decal.dds': s += '[matl_alpha]\n2\n'
     elif t == 'mw_vetro_int.dds': s += '[matl_alpha]\n2\n'
+    elif t == 'mw_pioggia.dds': s += f'[matl_alpha]\n2\n\n[alphascale]\n{pioggia}\n\n[matl_noZwrite]\n'
     if inside and not t.startswith('mw_vetro'): s += '[matl_lightmap]\nmw_luce.dds\nlights_cabina_v\n'
     return s
 CT = I['ctrl']; FUORI = {'botola_0', 'botola_1', 'vani', 'pulsante_est', 'pulsante_est_base', *(n for n in CT if n[:10] == 'sportello_')}; LUMI = ('lcd', 'orologio', 'avm_schermo', 'display_', 'spia_', 'specchio', 'luci_', 'targa', 'numero', 'finestrino_est', 'finestrino_int')
@@ -33,7 +34,7 @@ def mesh(n, *extra, inside=None, mats=True, view=None):
         seen = {}
         for t in I['meshes'][n]:
             if t[:-4] in LUCE: s += luminoso(t, *LUCE[t[:-4]](c_))
-            else: s += mat(t, 0, inside=ins)
+            else: s += mat(t, 0, inside=ins, **({'pioggia': 'Rain_Window_Wiped_Wetness'} if n == 'pioggia_ant' else {}))
     A(s + ''.join('\n' + e + '\n' for e in extra))
 def luminoso(t, var, *items):
     """picture that changes with a variable: value n adds the light of item n"""
@@ -48,7 +49,7 @@ ON = lambda t, v: f'\n[matl]\n{t}\n0\n'
 R2D = 57.29578
 def wheel(n, sx, ax, k):
     x = sx * I['XW'][0 if ax > 0 else 1]; e = [rot(f'Wheel_Rotation_{k}_{"L" if sx < 0 else "R"}', R2D), f'[newanim]\norigin_rot_y\n-90\nanim_trans\nAxle_Suspension_{k}_{"L" if sx < 0 else "R"}\n1\n']
-    if k == 0: e.append(f'[newanim]\norigin_trans\n{N(x, ax, ZC)}\norigin_rot_y\n-90\nanim_rot\nAxle_Steering_0_{"L" if sx < 0 else "R"}\n{R2D}\n')
+    if k == 0: e.append(f'[newanim]\norigin_trans\n{N(x, ax, ZC)}\norigin_rot_y\n-90\nanim_rot\nAxle_Steering_0_{"L" if sx < 0 else "R"}\n{-R2D}\n')
     mesh('ruota_' + n, *e)
 def wheels(): wheel('al', -1, AX0, 0); wheel('ar', 1, AX0, 0); wheel('pl', -1, AX1, 1); wheel('pr', 1, AX1, 1)
 def doors(gl):
@@ -83,11 +84,12 @@ for n in CT:
     if n not in FATTE and n not in ('lcd', 'orologio'): mesh(n)
 mesh('orologio', inside=False); mesh('lcd', inside=False); mesh('avm_schermo', inside=False); mesh('display_ant', inside=False); mesh('display_lat', inside=False); mesh('display_int', inside=False)
 for n, k in (('display_ant_txt', 0), ('display_lat_txt', 1), ('display_int_txt', 2), ('avm_txt0', 3), ('avm_txt1', 4), ('lcd_txt', 5), ('lcd_txt2', 12), ('orologio_txt', 13), ('km_txt', 14), ('targa_txt_f', 6), ('targa_txt_b', 7), *[('numero_' + c, 8 + t) for c, t in zip('012345', (0, 1, 2, 0, 3, 0))]): mesh(n, (vis('mw_num_pos', n[-1]) if n[:6] == 'numero' else '') + f'[matl]\nmw_testo.dds\n0\n[useTextTexture]\n{k}\n[matl_alpha]\n2\n' + (f'[matl_nightmap]\n{"mw_ambra" if k < 3 or k == 13 else "mw_verde"}.dds\n' if k < 5 or k == 13 else '[matl_lightmap]\nmw_bianco.dds\nluce_strum\n' if k == 14 else ''), mats=False)
-for k, f in ((0, -84), (1, 84)): mesh(f'tergi_{k}', rot('wiper_pos', f))
+for k, f in ((0, -84), (1, 84)): mesh(f'tergi_{k}', rot('wiper_pos', f)); mesh(f'wiperblade_{k}', rot('wiper_pos', f))
 for n in ('specchio_sx', 'specchio_dx', 'specchio_int'): mesh(n, inside=False)
 FIN = tr('finestrino', -.50)
 for n in ('vetri_int', 'finestrino_int', 'parabrezza_int', 'vetri_est', 'finestrino_est', 'parabrezza_est'): mesh(n, *((FIN,) if n[:3] == 'fin' else ()), inside=False)
 doors(True)
+for n in ('pioggia_sx', 'pioggia_dx', 'pioggia_post', 'pioggia_fin', 'pioggia_ant'): mesh(n, *((FIN,) if n == 'pioggia_fin' else ()), inside=False)
 A('\n[LOD]\n0\n'); mesh('carrozzeria'); mesh('esterni'); wheels(); doors(False)
 for n, v in LUCI: luce(n, v)
 mesh('decalc'); mesh('targa')
@@ -128,7 +130,9 @@ for k in (0, 1): snd('porta_apre', S1(IN + 6), trig=f'ev_porta{k}_apre', d3=DR[k
 for f, v, e_, d, vw in (('accensione', OUT + 5.5, 'ev_accensione', REAR, 5), ('accensione', IN + 5, 'ev_accensione', None, 2), ('spegnimento', OUT + 2, 'ev_spegnimento', REAR, 5), ('spegnimento', IN + 3, 'ev_spegnimento', None, 2), ('freno_mano_ins', IN + 7, 'ev_freno_mano_ins', CABP, 2), ('freno_mano_ins_est', OUT + 4, 'ev_freno_mano_ins', (0, -2, .5, 8), 5), ('freno_mano_dis', IN + 3, 'ev_freno_mano_dis', CABP, 2), ('freno_mano_dis_est', OUT + 1, 'ev_freno_mano_dis', (0, -2, .5, 8), 5), ('scarico_aria', OUT + 5, 'ev_scarico_aria', (0, 0, .5, 8), 5), ('scarico_aria', IN - 5, 'ev_scarico_aria', None, 2), ('campanello', IN + 5, 'ev_campanello', (0, 4, 2.6, 5), None)): snd(f, S1(v), trig=e_, d3=d, view=vw)
 for k in (0, 1, 2): snd(f'cambiata_{k}', S1(IN - 1), trig=f'ev_cambiata_{k}', view=2); snd(f'cambiata_est_{k}', S1(OUT - 3), trig=f'ev_cambiata_{k}', d3=REAR, view=5); snd(f'freno_rilascio_{k}', S1(IN), trig=f'ev_freno_rilascio_{k}', view=2); snd(f'freno_rilascio_est_{k}', S1(OUT + 2), trig=f'ev_freno_rilascio_{k}', d3=(0, 0, .5, 8), view=5)          # three takes each, drawn by the script
 for f, v, e_ in (('tic', -29, 'ev_freccia_tic'), ('tac', -29, 'ev_freccia_tac'), ('interruttore', -27, 'ev_interruttore'), ('tasto', -28, 'ev_tasto'), ('avm_bip', -29, 'ev_avm'), ('avm_errore', -26, 'ev_avm_errore'), ('tergi', -27, 'ev_tergi'), ('leva_avs', -26, 'ev_leva'), ('chiave', -27, 'ev_chiave'), ('sportello', -27, 'ev_sportello'), ('fungo', -25, 'ev_fungo'), ('finestrino', -25, 'ev_finestrino'), ('tendina', -28, 'ev_tendina'), ('oblit', -27, 'ev_oblit'), ('gong', -24, 'ev_gong'), ('botola', -27, 'ev_botola')): snd(f, DBV(v, -20 if f in ('tic', 'tac', 'interruttore', 'tasto') else -18), trig=e_, view=2)
-snd('vano', S1(OUT + 2), trig='ev_vano', d3=(0, 1.4, .6, 6)); w('Sound/mw_suoni.cfg', '\n'.join(q))
+snd('vano', S1(OUT + 2), trig='ev_vano', d3=(0, 1.4, .6, 6))
+FIS = [('mw_fischio_v', [(0, 0), (1, 1)])]; snd('freno_fischio', DBV(OUT + 2, -16), ('mw_fischio_v', .01, 3), loop=('mw_fischio_p', 1), curves=FIS, d3=(0, .4, .5, 9), view=5); snd('freno_fischio', DBV(IN - 3, -16), ('mw_fischio_v', .01, 3), loop=('mw_fischio_p', 1), curves=FIS, view=2)
+w('Sound/mw_suoni.cfg', '\n'.join(q))
 # ------------------------------------------------------------------ vehicle file
 cam = lambda k, x, y, z, d, fov, yaw, pit: f'[add_camera_{k}]\n{N(x, y, z + Z, d, fov, yaw, pit)}\n'
 SC = lambda g: ['mw_main.osc', 'mw_motore.osc', 'mw_freni.osc', g, 'mw_porte.osc', 'mw_luci.osc', 'mw_cabina.osc', 'mw_avm.osc']

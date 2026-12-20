@@ -15,6 +15,8 @@ Modello, texture, script e suoni sono **generati da programmi Python**: nessun f
 - **Interni completi**: 53 posti, cappelliere, luci notturne, indicatore di fermata, specchi funzionanti.
 - **Targhe italiane**, numeri aziendali, display di linea.
 - **Suoni sintetici**, ricostruiti dalle misure di registrazioni di mezzi veri.
+- **Pioggia sui vetri** con tergicristalli che puliscono la zona spazzata, lavavetri, un po' di sporco su coda e ruote.
+- **Fisica misurata nel gioco**: frenata a fondo di 5 m/s² (il minimo di legge), 0-30 km/h in 4,5-6 s a vuoto, raggio di sterzata di 19,6 m fra i marciapiedi; fischio dei freni negli ultimi metri.
 
 | | |
 |---|---|
@@ -37,7 +39,8 @@ Tutti gli altri comandi sono in [Leggimi.txt](sorgenti/Leggimi.txt).
 ## Limiti
 
 - Provato **solo in openOMSI 0.3.60**, non in OMSI 2 originale.
-- Niente vendita di biglietti a bordo, gocce di pioggia sui vetri, pedana o inginocchiamento.
+- Niente vendita di biglietti a bordo, pedana o inginocchiamento.
+- Le gocce di pioggia di openOMSI non si vedono nelle immagini di prova automatiche (nemmeno sui bus di serie): vetri e spazzole sono riconosciuti dal gioco, ma l'effetto va guardato guidando.
 - Rapporti del cambio a 8 marce, altezza del pavimento, tinte delle livree e misure dei pezzi interni sono stime.
 - I marchi delle aziende sono ridisegnati a mano: simili, non identici.
 

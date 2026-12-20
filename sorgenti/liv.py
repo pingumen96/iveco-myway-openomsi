@@ -8,6 +8,19 @@ TS, K = 4096, 2; PX = I['PX'] * K
 BAND = (.14, 2.20)                                     # the ARST panel takes exactly one bay: from joint to joint
 # azienda: paint functions get the canvas Ch of a side ('R' 'L' 'F' 'B'); z in metres above ground
 mix = lambda a, b, t: tuple(int(x + (y - x) * t) for x, y in zip(a, b))
+def sporco():
+    """road grime of a bus in service (videos of 83000 and 81499): tail lid and bumper, sides behind the wheels, speckled, with faint runs"""
+    P_ = I['PX']; g = np.zeros((TS, TS)); r = np.random.default_rng(41); cl = lambda v: np.clip(v, 0, 1)
+    def nub(h, w, n, m): return np.asarray(Image.fromarray(np.uint8(r.uniform(0, 255, (n, m)))).resize((w, h), Image.BICUBIC), float) / 255
+    z = (3.2 - np.arange(1056) / P_)[:, None]
+    for k, y0 in (('R', 4), ('L', 1064)):
+        y = (np.arange(TS) - 8) / P_ - 6.1; y = (y if k == 'R' else -y)[None, :]; q = np.zeros((1056, TS))
+        for ax, fo, al_, ln in ((I['AX1'], .66, 1.10, 3.0), (I['AX0'], .42, .85, 1.5)):                      # spray thrown back by the wheel
+            d_ = ax - .35 - y; q = np.maximum(q, fo * cl(d_ / .25) * cl(1.15 - np.maximum(d_, 0) / ln) * cl((al_ + .10 * np.maximum(d_, 0) - z) / .75) ** 1.3)
+        q = np.maximum(q, .16 * cl((-4.2 - y) / 1.8) * cl((2.0 - z) / 1.2)); g[y0:y0 + 1056] = q * (.55 + .75 * nub(1056, TS, 12, 46)) * (.82 + .36 * nub(1056, TS, 6, 700))
+    x0, x1 = 900, 900 + int(2.56 * P_) + 16; w = x1 - x0; x = ((np.arange(w) - 0) / P_ - 1.28)[None, :]; q = .46 * cl((1.80 - z) / .75) ** .8 * (1 - .25 * np.abs(x)); q = np.maximum(q, .10 * cl((2.9 - z) / .9)); q[:] *= (.60 + .62 * nub(1056, w, 16, 14)) * (.80 + .40 * nub(1056, w, 5, 190)); g[2128:2128 + 1056, x0:x1] = q
+    s = nub(TS, TS, TS // 3, TS // 3); return g * (.80 + .55 * cl((s - .60) / .25))                                                                     # speckles
+SPORCO = sporco()
 def paint(name, body, roof=None, bump=None, side=None, front=None, rear=None, top=None, porte=True, pannello=(44, 47, 53), **_):
     roof = roof or body; bump = bump or body
     im = Image.new('RGB', (TS * K, TS * K), body); al = Image.new('L', im.size, 42); d = ImageDraw.Draw(im); da = ImageDraw.Draw(al); blk = (16, 17, 19); seam = mix(body, (0, 0, 0), .60 if sum(body) < 560 else .68)
@@ -42,7 +55,7 @@ def paint(name, body, roof=None, bump=None, side=None, front=None, rear=None, to
     for k in 'RL':
         c = Ch(k); side and side(c, k)
         c.rect(5.66, 6.1, .2, .562, bump)
-        c.rect(-6.1, 5.62, .8816, .90485, (34, 35, 38), 16)                                      # rub strip / flap gutter
+        c.rect(-6.1 if k == 'R' else -5.02, 5.62, .8816, .90485, (34, 35, 38), 16)                                      # rub strip / flap gutter
         # continuous dark glazing with the body-coloured wedge at the tail
         c.poly([(-4.44, 1.505), (5.575, 1.505), (5.575, 2.752), (-5.76, 2.752), (-5.76, 2.03), (-5.0, 2.03)], blk, 105)
         for q in ((-5.76, 2.03, -5.0, 2.03), (-5.0, 2.03, -4.44, 1.505)): c.line(*q, seam, .010)
@@ -58,7 +71,7 @@ def paint(name, body, roof=None, bump=None, side=None, front=None, rear=None, to
         for y0, y1 in (((-1.98, -.10), (-.08, 1.30), (1.32, 2.88)) if k == 'L' else ((-.28, .40), (.42, 1.95), (1.97, 2.88))):
             c.box(y0, y1, .30, .878); m = (y0 + y1) / 2; c.rect(m - .065, m + .065, .365, .43, (26, 26, 28), 20, .012); c.rect(m - .045, m + .045, .385, .41, (70, 72, 75), 20)
         c.box(-4.98, -3.26, .33, .878)
-        if k == 'L': c.box(-5.80, -4.96, .34, 1.02, None, .010); c.box(-4.2, -3.9, .42, .50, None, .005)
+        if k == 'L': c.line(-5.02, .30, -5.02, .89); c.box(-4.2, -3.9, .42, .50, None, .005)
         else: c.box(4.12, 4.66, .30, .878); c.box(2.62, 2.78, .70, .86, None, .006)
         c.line(-5.02, 1.24, -5.9, 1.24); c.line(-5.02, 1.12, -5.9, 1.12)
         if k == 'R':
@@ -99,8 +112,9 @@ def paint(name, body, roof=None, bump=None, side=None, front=None, rear=None, to
     im = im.resize((TS, TS), Image.LANCZOS); al = al.resize((TS, TS), Image.LANCZOS)
     # road dirt rising from the skirt + faint paint variation
     A = np.asarray(im, float); g = np.zeros((TS, TS))
-    for y0 in (4, 1064, 2128): v = np.arange(1056); z = 3.2 + I['Z0'] - v / I['PX']; g[y0:y0 + 1056] = np.maximum(g[y0:y0 + 1056], (np.clip((.95 - z) / .65, 0, 1) ** 1.8 * .13)[:, None])
-    bl_ = np.asarray(Image.fromarray(np.uint8(rng.uniform(0, 255, (22, 22)))).resize((TS, TS), Image.BICUBIC), float) / 255; g *= .75 + .5 * bl_; g = np.clip(g, 0, .6)[..., None]
+    for y0 in (4, 1064, 2128): v = np.arange(1056); z = 3.2 - v / I['PX']; g[y0:y0 + 1056] = np.maximum(g[y0:y0 + 1056], (np.clip((.95 - z) / .65, 0, 1) ** 1.8 * .17)[:, None])
+    g = np.maximum(g, SPORCO * .98)
+    bl_ = np.asarray(Image.fromarray(np.uint8(rng.uniform(0, 255, (22, 22)))).resize((TS, TS), Image.BICUBIC), float) / 255; g *= .75 + .5 * bl_; g = np.clip(g, 0, .6)[..., None]; al = Image.fromarray(np.uint8(np.asarray(al, float) * (1 - np.clip(g[..., 0] * 1.5, 0, .75))))
     A = A * (1 - g) + np.array([118, 108, 94]) * g; im = Image.fromarray(np.uint8(np.clip(A + rng.normal(0, .8, (TS, TS, 1)), 0, 255))); im.putalpha(al); dds(im, f'{T}/{name}.dds')
 # ------------------------------------------------------------------ marks
 class Dec:

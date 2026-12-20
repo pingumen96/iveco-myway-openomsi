@@ -1,4 +1,4 @@
-IVECO MYWAY 12 m - versione 5.1 per openOMSI
+IVECO MYWAY 12 m - versione 5.2 per openOMSI
 Modello, texture, script e suoni sono originali, generati da zero. Nessun file preso da altri bus.
 
 DUE VERSIONI NELL'ELENCO DEI BUS
@@ -10,6 +10,9 @@ IN MARCIA (tastiera italiana)
   .          freno di stazionamento
   Maiusc+1   porta anteriore (entrata)
   Maiusc+2   porta centrale (uscita)
+  W          tergicristalli: intermittente, lento, veloce, fermo
+  Maiusc+W   intermittente acceso / spento
+  Ctrl+W     lavavetri (tenere premuto), poi tre passate delle spazzole
   Con le porte aperte il bus resta frenato: chiuderle per ripartire.
   Alla fermata accostare bene al marciapiede e impostare la destinazione,
   altrimenti i passeggeri non salgono.
@@ -48,6 +51,7 @@ COMANDI CON IL MOUSE
     Centro del volante    clacson
     Leva sinistra         clic = abbaglianti; trascinare in su / in giu' = frecce
     Leva destra alta      tergicristalli: intermittente, lento, veloce, fermo
+    Punta della leva      lavavetri (tenere premuto)
     Leva destra bassa     rallentatore a mano, posizioni 0-4
     Chiave                primo clic = quadro; poi tenere premuto = avviamento
                           (cambio in N); a motore acceso = spegne
@@ -106,6 +110,31 @@ DA DOVE VENGONO LE MISURE
                 https://www.youtube.com/watch?v=xjuGTXZvNPU
   Il pannello antracite si vede su almeno sei bus ARST. Su un bus ex Star Lodi e' invece in
   tinta, e degli altri non ho trovato foto da dietro: qui e' antracite per tutti.
+
+NOVITA' DELLA 5.2
+  Corretto: le ruote anteriori giravano al contrario rispetto al volante.
+  Freni piu' forti: a pedale a fondo, in piano e a vuoto, il bus rallenta di 5 m/s2
+  (prima 3,3-4,5): da 50 km/h si ferma in circa 18 m invece di 25-28. Il minimo di legge
+  per gli autobus e' 5 m/s2. Piu' forza sull'asse posteriore, che porta piu' peso.
+  Manopola che azzera i km parziali spostata a sinistra del tachimetro, accanto a quella
+  della luminosita': sotto il quadrante il piantone la copriva e non si riusciva a cliccare.
+  Fischio dei freni a disco negli ultimi metri prima di fermarsi, frenando piano: capita
+  in circa una frenata su due, con un tono un po' diverso ogni volta. Il suono e' stimato,
+  non misurato da una registrazione.
+  Pioggia sui vetri. Con la grafica Enhanced openOMSI disegna le sue gocce su parabrezza,
+  fianchi, lunotto, porte e finestrino dell'autista, e le spazzole puliscono solo la parte
+  che spazzano. Con qualita' pioggia Bassa, con la grafica Vanilla e in OMSI 2 si vedono
+  invece gocce disegnate per questo bus, e le spazzole asciugano il parabrezza.
+  Quando smette di piovere i vetri si asciugano da soli, piano piano.
+  Lavavetri: Ctrl+W o la punta della leva destra; dopo lo spruzzo tre passate.
+  I bus guidati dal computer accendono i tergicristalli quando piove.
+  Griglie del motore in tinta con la carrozzeria, a lamelle vere (13 a destra dietro la
+  ruota, 14 a sinistra sullo spigolo di coda); presa d'aria nera con la rete sotto la
+  fascia dei finestrini; griglia sul tetto piu' alta, come nelle foto.
+  Luci laterali arancioni sotto la fascia paracolpi (prima erano sopra): cinque per lato,
+  a sinistra l'ultima sta sulla griglia. A sinistra la fascia finisce al pannello di coda.
+  Un po' di sporco: coda, fianchi dietro le ruote, gomme e cerchi. Guidando il gioco ne
+  aggiunge altro, e la pioggia lo lava.
 
 NOVITA' DELLA 5.1
   Tetto rifatto: prima era basso al centro e davanti saliva di 13 cm in una gobba.
@@ -169,8 +198,10 @@ STIME, NON DATI UFFICIALI
   sulla targa posteriore; tinte delle livree (ricavate a occhio dalle foto).
 
 SEMPLIFICAZIONI
-  Niente vendita biglietti a bordo; niente gocce di pioggia sui vetri;
-  niente pedana ne' inginocchiamento.
+  Niente vendita biglietti a bordo; niente pedana ne' inginocchiamento.
+  Gocce di openOMSI: il gioco riconosce vetri e spazzole, ma nelle immagini di prova
+  automatiche le gocce non si vedono (nemmeno sui bus di serie): controllate solo dal
+  registro del gioco. Le gocce di riserva invece sono provate.
   Provato solo in openOMSI, non in OMSI 2 originale.
 
 I programmi Python che generano il bus sono qui:

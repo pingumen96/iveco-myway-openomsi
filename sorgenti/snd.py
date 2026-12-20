@@ -102,6 +102,14 @@ shot('porta_apre', add(2.5, (0, .5, CLACK(.3, 1.5)), (.02, .55, air('porta_int_a
 shot('porta_chiude', add(2.6, (0, .35, CLACK(.3, 1.6)), (.03, .4, air('sfiato_medio', hp=500)), (.25, .16, slide(1.65)), (.85, .35, air('porta_int_b', hp=300)), (1.88, 1., THUD()), (1.90, .5, CLACK(.4, .9)), (2.02, .28, air('cambio_b', hp=500))))
 shot('freno_mano_ins', add(1.5, (0, .7, CLACK(.25, 2.1)), (.015, 1., air('dentro_a', hp=250)), (.06, .5, air('scarico', hp=700)))); shot('freno_mano_dis', add(.8, (0, .9, CLACK(.25, 1.8)), (.02, .6, air('cambio_c', hp=400)), (.12, .25, THUD(.4))))
 shot('freno_mano_ins_est', add(1.7, (0, 1., air('sfiato_lungo')), (0, .25, CLACK()))); shot('freno_mano_dis_est', add(.9, (0, 1., air('sfiato_breve')), (.1, .3, THUD(.4))))
+def fischio(s=6.0, f0=2180.0):
+    """disc brake squeal (no recording of it: estimated): a few modes of the disc, wavering slowly, a little noise. The loop closes on itself"""
+    n = int(s * SR); t = np.arange(n) / SR; m = 600; up = lambda y: np.interp(t, np.arange(m + 1) * s / m, np.r_[y, y[0]]); y = np.zeros(n)
+    fm = up(slow(m, s / m, 1.4)[0]) * .006 + up(slow(m, s / m, 7.0)[0]) * .0015; am = db(up(slow(m, s / m, 1.1)[0]) * 3.5)
+    for r, a in ((1.0, 1.0), (2.0, .30), (3.0, .10), (1.47, .16), (2.94, .05)):
+        f = f0 * r * (1 + fm); tot = f.sum() / SR; f *= round(tot) / tot; ph = 2 * np.pi * np.cumsum(f) / SR; y += a * np.sin(ph + rng.uniform(0, 6.3)) * db(up(slow(m, s / m, 2.0)[0]) * 1.5)
+    nz = bp(np.tile(rng.normal(0, 1, n), 2), f0 * .8, f0 * 1.3)[n:]; return (y + nz / nz.std() * .05) * am
+loop('freno_fischio', fischio(), -16)
 def vary(x): r = np.exp(rng.normal(0, .07)); m = int(len(x) / r); z = np.interp(np.arange(m) * r, np.arange(len(x)), x); t = np.arange(m) / SR; return z * db(1.6 * np.interp(t, np.linspace(0, t[-1], 7), rng.normal(0, 1, 7)))         # same gesture, never the same take
 for k in (0, 1, 2):
     shot(f'freno_rilascio_{k}', add(1.0, (0, 1., vary(air('cambio_a', hp=300))), (.07 + .03 * k, (.6, .35, .8)[k], vary(air('rilascio', hp=300))))); shot(f'freno_rilascio_est_{k}', add(1.1, (0, 1., vary(air('rilascio', hp=250))), (.02 + .02 * k, (.6, .8, .4)[k], vary(air('sfiato_medio', hp=800)))))

@@ -29,6 +29,7 @@ ALL += w('mw_main.osc', '''
 	(M.L.mw_cambio_frame)
 	(M.L.mw_porte_frame)
 	(M.L.mw_luci_frame)
+	(M.L.mw_pioggia_frame)
 	(M.L.mw_comandi_frame)
 	(M.L.mw_cabina_frame)
 	(M.L.mw_avm_frame)
@@ -49,6 +50,7 @@ ALL += w('mw_main.osc', '''
 	(L.L.AI_Engine) 0 > (S.L.engine_on) (S.L.engine_injection_on)
 	(L.L.AI_Light) 0 > (S.L.lights_stand) (S.L.lights_abbl)
 	(L.L.AI_Interiorlight) 0 > (S.L.lights_int)
+	(L.L.PrecipRate) 0 > 2 * (S.L.wiper_mode)
 	0 (S.L.lights_sw_blinker)
 	(L.L.AI_Blinker_L) 0 >
 	{if}
@@ -687,6 +689,17 @@ ALL += w('mw_freni.osc', '''
 	{if}
 		0 (S.L.mw_sfiato)
 	{endif}
+	'fischio dei dischi negli ultimi metri: deciso a ogni frenata (circa una su due), tono diverso ogni volta
+	(L.L.Velocity) abs s2
+	l2 15 > (L.L.bremse_p) 0.05 < &&
+	{if}
+		100 random 50 < (S.L.mw_fischia)
+		100 random 0.0016 * 0.92 + (S.L.mw_fischio_f)
+	{endif}
+	l2 11 < l2 0.4 > && (L.L.bremse_p) 0.06 > && (L.L.mw_fischia) && s3
+	11 l2 - 4 / 1 min l2 0.4 - 1.6 / 1 min min (L.L.bremse_p) 0.06 - 4 * 1 min * l3 * 0 max s5
+	RAMP<mw_fischio_v|l5|3>
+	l2 0.005 * 0.975 + (L.L.mw_fischio_f) * (S.L.mw_fischio_p)
 	'freno di fermata: pulsante oppure porte aperte
 	(L.L.bremse_halte_sw) (L.L.door_0) (L.L.door_1) + 0.02 > || (L.L.doorTarget_0) || (L.L.doorTarget_1) || (L.L.Velocity) abs 4 < && (L.L.elec_busbar_main) && (S.L.bremse_halte)
 	'il freno a mano resta inserito sotto i 5 bar
@@ -846,6 +859,23 @@ ALL += w('mw_luci.osc', '''
 {trigger:Leva_tergicristalli}
 	(M.L.mw_tergi_su)
 {end}
+{trigger:cp_wischer_intervall_toggle}
+	(L.L.wiper_mode) 1 = ! (S.L.wiper_mode)
+	(T.L.ev_interruttore)
+{end}
+'lavavetri: spruzza finche' il comando e' premuto, poi tre passate per asciugare
+{trigger:cp_wischer_wascher_button}
+	(L.L.elec_busbar_main) (S.L.wiper_wash)
+{end}
+{trigger:cp_wischer_wascher_button_off}
+	0 (S.L.wiper_wash)
+{end}
+{trigger:Lavavetri}
+	(L.L.elec_busbar_main) (S.L.wiper_wash)
+{end}
+{trigger:Lavavetri_off}
+	0 (S.L.wiper_wash)
+{end}
 {macro:mw_tergi_su}
 	(L.L.wiper_mode) 1 + s0
 	3 >
@@ -936,7 +966,12 @@ ALL += w('mw_luci.osc', '''
 	RAMP<lights_aut_v|(L.L.lights_aut_on)|6>
 	(L.L.lights_int_v) 0.55 * (L.L.lights_aut_v) 0.30 * max (L.L.lights_notte_v) 0.10 * max (S.L.lights_cabina_v)
 	'--- tergicristalli: 1 intermittente, 2 lento, 3 veloce
-	(L.L.wiper_mode) 0 > l7 && (L.L.wiper_fase) 0 > ||
+	(L.L.wiper_wash)
+	{if}
+		3 (S.L.mw_lava_passate)
+		0 (S.L.wiper_pausa)
+	{endif}
+	(L.L.wiper_mode) 0 > (L.L.mw_lava_passate) 0 > || l7 && (L.L.wiper_fase) 0 > ||
 	{if}
 		1.0 s3
 		(L.L.wiper_mode) 3 =
@@ -953,7 +988,8 @@ ALL += w('mw_luci.osc', '''
 			1 >=
 			{if}
 				0 (S.L.wiper_fase)
-				(L.L.wiper_mode) 1 =
+				(L.L.mw_lava_passate) 1 - 0 max (S.L.mw_lava_passate)
+				(L.L.wiper_mode) 1 = (L.L.mw_lava_passate) 0 = &&
 				{if}
 					3.5 (S.L.wiper_pausa)
 				{endif}
@@ -962,6 +998,19 @@ ALL += w('mw_luci.osc', '''
 	{endif}
 	(L.L.wiper_pausa) (L.S.Timegap) - 0 max (S.L.wiper_pausa)
 	1 (L.L.wiper_fase) 2 * pi * pi 2 / + sin - 2 / (S.L.wiper_pos)
+{end}
+'Acqua sui vetri, da 0 a 1: la pioggia li bagna, col sereno si asciugano (PrecipRate diventa negativo).
+'openOMSI disegna da solo le gocce e la zona pulita dalle spazzole; il parabrezza ha un valore suo per OMSI 2.
+{macro:mw_pioggia_frame}
+	(L.S.Timegap) (L.L.PrecipRate) * s0
+	(L.L.Rain_Window_Norm_Wetness) l0 + 0 max 1 min (S.L.Rain_Window_Norm_Wetness)
+	(S.L.Rain_Window_Front_Wetness)
+	(L.L.Rain_Window_Wiped_Wetness) l0 + (L.L.wiper_wash) (L.S.Timegap) * 2 * + s1
+	(L.L.wiper_fase) 0 >
+	{if}
+		l1 1 (L.S.Timegap) 8 * - 0 max * s1
+	{endif}
+	l1 0 max 1 min (S.L.Rain_Window_Wiped_Wetness)
 {end}
 ''')
 ALL += w('mw_cabina.osc', '''
@@ -1663,7 +1712,7 @@ ALL += w('mw_avm.osc', '''
 	{endif}
 {end}
 ''')
-base = {'mw_coppia_ruota': 13000, 'mw_retarder_coppia': 8200, 'mw_freno_ant': 10000, 'mw_freno_post': 9000, 'mw_freno_mano': 26000}
+base = {'mw_coppia_ruota': 13000, 'mw_retarder_coppia': 8200, 'mw_freno_ant': 14000, 'mw_freno_post': 17500, 'mw_freno_mano': 26000}          # N per wheel at full pressure: 63 kN, 5.2 m/s2 empty without the retarder (ECE R13 asks 5.0); the rear axle carries most of the weight
 TQ = [(0, 300), (500, 650), (800, 1060), (1050, 1500), (1200, 1560), (1450, 1520), (1800, 1340), (2100, 1155), (2250, 620), (2380, 0)]          # leaflet of 10/1999: 8460.41S, 1560 Nm at 1200, 254 kW (345 CV) at 2100
 VAR = {'mw_costanti.txt': ({'mw_avs': 1, 'mw_ponte': 3.36, 'mw_rapporto_retro': 7.2, **base}, {'mw_rapporti': [(k + 1, round(1.345 ** (7 - k), 3)) for k in range(8)], 'mw_coppia_max': TQ}),
        'mw_costanti_aut.txt': ({'mw_avs': 0, 'mw_ponte': 4.89, 'mw_rapporto_retro': 4.84, **base}, {'mw_rapporti': [(1, 3.43), (2, 2.01), (3, 1.42), (4, 1.0), (5, .83)], 'mw_coppia_max': [(a, round(b * .86)) for a, b in TQ]})}

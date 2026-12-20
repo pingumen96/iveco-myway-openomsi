@@ -145,6 +145,11 @@ for g, mname in (('gside', 'vetri'), ('gscorre', 'finestrino'), ('gfront', 'para
     c = [(i, j) for i, j in allc if C[i][j] == g]
     tx = 'mw_vetro_ant.dds' if g == 'gfront' else 'mw_vetro.dds'
     off_ = .014 if g == 'gscorre' else 0; emit(M(mname + '_est'), c, gin - N * off_, N, pg if g == 'gfront' else pl, tx); emit(M(mname + '_int'), c, G - N * (.012 + off_), N, pl, 'mw_vetro_int.dds', flip=True)
+# rain: a film on each side of the bus, both faces of the glass in one mesh (the scripts fade it in, the game draws its own drops on it)
+FILM = lambda p: np.stack([p[..., 1] + p[..., 0], 2 - p[..., 2]], -1)
+for nm, te_ in (('pioggia_ant', lambda i, j: C[i][j] == 'gfront'), ('pioggia_fin', lambda i, j: C[i][j] == 'gscorre'), ('pioggia_post', lambda i, j: C[i][j] == 'grear'), ('pioggia_sx', lambda i, j: C[i][j] == 'gside' and not zone(i)[2]), ('pioggia_dx', lambda i, j: C[i][j] == 'gside' and zone(i)[2])):
+    c = [(i, j) for i, j in allc if te_(i, j)]; off_ = .014 if nm == 'pioggia_fin' else 0; t_ = 'mw_pioggia.dds'
+    emit(M(nm), c, G - N * (off_ - (.004 if off_ else .003)), N, FILM, t_); emit(M(nm), c, G - N * (.016 + off_), N, FILM, t_, flip=True)
 # reveals between outer and inner skins
 hole = lambda i, j: C[i][j] not in ('body', 'bar')
 for i, j in allc:
@@ -208,7 +213,7 @@ ext = M('esterni')
 HX = (.630, 1.222); HZ = (A(.564), A(.744)); RX = (1.085, 1.268); RZ = (A(.755), A(1.315)); FGX = (.895, 1.047); FGZ = (A(.351), A(.434))
 _fa = np.linspace(*HX, 600); _q = np.array([S('F', a, HZ[0])[0][:2] for a in _fa]); _L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(_q, axis=0), axis=1))]; LH = float(_L[-1]); SX = lambda x: float(np.interp(x, _fa, _L))
 FARO = dict(L=LH, H=HZ[1] - HZ[0], z1=HZ[1] + Z0, **{k: SX(x) for k, x in dict(pan=.745, l0=.757, l1=1.104, i0=1.112, i1=1.206).items()})
-FRONTI = [(2.60, A(.975)), (-1.80, A(.975)), (-3.35, A(.975)), (.35, A(.975))]        # side marker lamps
+FRONTI = {1: [(y, A(.770)) for y in (4.08, 1.08, -1.87, -3.43, -5.36)], -1: [(y, A(.770)) for y in (4.12, 1.08, -1.93, -3.56)] + [(-5.37, A(.785))]}        # side marker lamps, below the rub strip (measured on photos); the last one on the left sits on the engine louvre
 def HL(sx, x0, x1, z0, z1, mesh, off=.010, tex='mw_fari_ant_on.dds', n=10, edge=False):
     """piece of the headlamp unit between two distances from the axis; the picture is drawn in metres along the surface"""
     u0, u1 = SX(x0) / LH, SX(x1) / LH; v0, v1 = (HZ[1] - A(z1)) / (HZ[1] - HZ[0]) / 2, (HZ[1] - A(z0)) / (HZ[1] - HZ[0]) / 2
@@ -219,14 +224,14 @@ for sx in (-1, 1):
     patch(ext, 'F', *sorted((sx * FGX[0], sx * FGX[1])), *FGZ, .004, 'mw_fari_ant.dds', (0, .5, .4, 1) if sx < 0 else (.4, .5, 0, 1), n=6, edge=False)
     patch(ext, 'B', *sorted((sx * RX[0], sx * RX[1])), *RZ, .010, 'mw_fari.dds', (.5, .5, .75, 1) if sx < 0 else (1, .5, .75, 1), n=12)
     patch(ext, 'B', *sorted((sx * .90, sx * .985)), A(.53), A(.565), .006, 'mw_fari.dds', (.76, .26, .99, .34), n=2)
-    for y, z in FRONTI: patch(ext, 'R' if sx > 0 else 'L', y - .04, y + .04, z - .018, z + .018, .010, 'mw_fari.dds', (.76, .01, .99, .09), n=1, m=1)
+    for y, z in FRONTI[sx]: patch(ext, 'R' if sx > 0 else 'L', y - .04, y + .04, z - .018, z + .018, .022, 'mw_fari.dds', (.76, .01, .99, .09), n=1, m=1)
     y, z = MX[sx]; patch(ext, 'R' if sx > 0 else 'L', y - MXZ, y + MXZ, z - .022, z + .022, .022, 'mw_fari.dds', (.76, .01, .99, .09), n=1, m=1)
 RL = lambda sx, v0, v1, mesh: patch(M(mesh), 'B', *sorted((sx * RX[0], sx * RX[1])), RZ[1] - (RZ[1] - RZ[0]) * (v1 - 512) / 512, RZ[1] - (RZ[1] - RZ[0]) * (v0 - 512) / 512, .013, 'mw_fari_on.dds', (.5, v0 / 1024, .75, v1 / 1024) if sx < 0 else (1, v0 / 1024, .75, v1 / 1024), n=12, edge=False)
 for sx, q in ((-1, 'sx'), (1, 'dx')):
     HL(sx, .757, 1.104, .584, .715, 'luce_anabb'); HL(sx, .757, .868, .584, .715, 'luce_fern', .012); HL(sx, .880, .930, .588, .612, 'luce_pos', .013, n=3); HL(sx, 1.112, 1.206, .572, .726, 'luce_freccia_' + q, n=6)
     RL(sx, 516, 638, 'luce_freccia_' + q); RL(sx, 644, 764, 'luce_pos'); RL(sx, 770, 892, 'luce_stop')       # amber / tail / brake / (left: rear fog, right: reverse)
     RL(sx, 898, 1019, 'luce_retro' if sx > 0 else 'luce_nebbia')
-    for y, z in FRONTI: patch(M('luce_freccia_' + q if y == 2.60 else 'luce_pos'), 'R' if sx > 0 else 'L', y - .04, y + .04, z - .018, z + .018, .013, 'mw_fari_on.dds', (.76, .01, .99, .09), n=1, m=1, edge=False)
+    for y, z in FRONTI[sx]: patch(M('luce_pos'), 'R' if sx > 0 else 'L', y - .04, y + .04, z - .018, z + .018, .025, 'mw_fari_on.dds', (.76, .01, .99, .09), n=1, m=1, edge=False)
     y, z = MX[sx]; patch(M('luce_freccia_' + q), 'R' if sx > 0 else 'L', y - MXZ, y + MXZ, z - .022, z + .022, .025, 'mw_fari_on.dds', (.76, .01, .99, .09), n=1, m=1, edge=False)
 # roof marker lamps
 _rp = np.concatenate([G[:, NZ - 1:].reshape(-1, 3), cap(top, .012)[0].reshape(-1, 3)]); roofz = lambda x, y: float(_rp[np.hypot(_rp[:, 0] - x, _rp[:, 1] - y).argsort()[:3], 2].mean())
@@ -247,9 +252,18 @@ for k in '0124': patch(M('numero_' + k), 'B', *((.58, .96, A(1.615), A(1.70)) if
 # louvres: above door and driver's window, engine (left: tail corner; right: behind the wheel), black scoops under the belt
 G8 = lambda w, h: (0, 0, w, h)
 for sd in 'RL': patch(ext, sd, 4.76, 5.30, A(2.535), A(2.695), .007, 'mw_griglia.dds', (0, .0, 1, .75), n=1, m=1)
-patch(ext, 'L', -5.72, -5.02, A(.40), A(.98), .008, 'mw_griglia.dds', (0, 0, 1, 2.0), n=1, m=1); patch(ext, 'R', -4.88, -3.72, A(.38), A(.86), .008, 'mw_griglia.dds', (0, 0, 1, 1.75), n=1, m=1)
+def lamelle(sd, y0, y1, z0, z1, n, k=5):
+    """engine louvre: n blades in the colour of the body (they carry the livery), leaning out at the bottom, over a dark opening"""
+    patch(ext, sd, y0, y1, A(z0), A(z1), .003, BLK, n=k, m=2, edge=False); h = (z1 - z0) / n; Y = np.linspace(y0, y1, k + 1); rt = sd == 'R'; q = lambda y, z, o: S(sd, y, A(z), o)[0]
+    for j in range(n):
+        zt = z1 - j * h; zb = zt - .56 * h
+        for a, b in zip(Y, Y[1:]):
+            for (za, oa), (zc, oc), mt in (((zt, .004), (zb, .013), BODY), ((zb, .013), (zb - .004, .003), BLK)):
+                p = np.array([q(a, zc, oc), q(b, zc, oc), q(b, za, oa), q(a, za, oa)]); nn = S(sd, (a + b) / 2, A(zt))[1] + [0, 0, .10 if mt == BODY else -1]; nn = nn / np.linalg.norm(nn)
+                ext.add(list(p), [nn] * 4, uv_side(p, rt), [(0, 1, 2), (0, 2, 3)] if rt else [(0, 2, 1), (0, 3, 2)], mt)
+lamelle('L', -5.72, -5.06, .425, 1.030, 14); lamelle('R', -4.86, -3.70, .385, .835, 13)
 for sx, sd in ((1, 'R'), (-1, 'L')):
-    q = [S(sd, y, z, .004)[0] for y, z in ((-5.72, A(1.335)), (-4.98, A(1.335)), (-5.18, A(1.475)), (-5.72, A(1.475)))]; ext.quad(*(q if sx > 0 else q[::-1]), BLK)
+    q = [S(sd, y, z, .004)[0] for y, z in ((-5.74, A(1.335)), (-5.08, A(1.335)), (-5.27, A(1.470)), (-5.74, A(1.470)))]; ext.quad(*(q if sx > 0 else q[::-1]), 'mw_rete.dds', [((p[1] + 5.8) * 14, p[2] * 14) for p in (q if sx > 0 else q[::-1])])
 # raised rear roof (cooling pod), height 3.09 m, full width
 def wp(z): t = np.clip((z - A(2.70)) / .39, 0, 1); return 1.2445 - .15 * (1 - sqrt(1 - t ** 3.6))
 ZP = [A(v) for v in (2.70, 2.76, 2.845, 2.90, 2.95, 3.0, 3.035, 3.06, 3.077, 3.087, 3.09)]
@@ -274,7 +288,7 @@ for sx in (-1, 1):                                                       # red m
     for m_, t_, e_ in ((ext, 'mw_fari.dds', .020), (M('luce_pos'), 'mw_fari_on.dds', .022)):
         lo, hi = sorted((sx * (xm + .002), sx * (xm + e_))); i_ = e_ - .020; m_.box((lo, -5.693 - i_, A(2.984) - i_), (hi, -5.637 + i_, A(3.026) + i_), t_, scale=None, uv=((.78, .275), (.97, .275), (.97, .325), (.78, .325)))
 for sx in (-1, 1):                                                       # pod louvres
-    q = [np.array([sx * (wp(z) + .006), y, z]) for y, z in ((-5.10, A(2.865)), (-4.05, A(2.865)), (-4.05, A(2.905)), (-4.45, A(3.005)), (-5.02, A(3.005)))]; c = np.mean(q, axis=0); q = q if sx > 0 else q[::-1]; uv = [(((p[1] + 5.1) / 1.05), (A(3.01) - p[2]) / .15 * .75) for p in q + [c]]
+    q = [np.array([sx * (wp(z) + .006), y, z]) for y, z in ((-5.14, A(2.845)), (-4.02, A(2.845)), (-3.99, A(2.900)), (-4.36, A(3.018)), (-5.03, A(3.018)))]; c = np.mean(q, axis=0); q = q if sx > 0 else q[::-1]; uv = [(((p[1] + 5.1) / 1.05), (A(3.03) - p[2]) / .195 * .75) for p in q + [c]]
     n_ = np.array([sx, 0, .25]); ext.add(q + [c], [n_] * 6, uv, [(5, k, (k + 1) % 5) for k in range(5)], 'mw_griglia.dds')
 # roof hatches, gutter
 # underbody, bumpers' inside, arch liners
@@ -302,7 +316,7 @@ for sx, (c, sz, tg) in MIR.items():
 # wipers (pivoted at their spindles)
 for k, (x, xe, b0, b1, of, zb_) in enumerate(((.86, .42, .78, -.387, .022, 1.475), (-.92, -.46, -.80, .363, .034, 1.395))):
     p, n = S('F', x, A(1.237), .035); m = M(f'tergi_{k}'); pts = [p] + [S('F', x + (xe - x) * t, A(1.237 + (zb_ - 1.237) * t), .050)[0] for t in (.35, .7, 1)]
-    m.tube(pts, [.018, .015, .012, .010], 'mw_plastica_nera.dds', 8); m.tube([S('F', q, A(zb_), of)[0] for q in np.linspace(b0, b1, 11)], .010, BLK, 5)
+    m.tube(pts, [.018, .015, .012, .010], 'mw_plastica_nera.dds', 8); m2 = M(f'wiperblade_{k}'); m2.tube([S('F', q, A(zb_), of)[0] for q in np.linspace(b0, b1, 11)], .010, BLK, 5); m2.pv = p           # the rubber alone, under the name by which openOMSI looks for it
     m.lathe([(-.03, .0), (-.03, .035), (.02, .03), (.02, 0)], p, BLK, 12, axis='y'); m.pv = p
 # Iveco style lettering plate is part of the livery texture
 # ---------------------------------------------------------------- wheels (own meshes, modelled at their place)
@@ -327,7 +341,7 @@ def leaf(name, y0, y1, hinge_rear, lower):
         for b in range(5):
             pane = a == 1 and b in (1, 3); q = [p(Y[a], Z[b], 0), p(Y[a + 1], Z[b], 0), p(Y[a + 1], Z[b + 1], 0), p(Y[a], Z[b + 1], 0)]; qi = [v - [TH, 0, 0] for v in q]
             if pane and not (b == 1 and lower):
-                qq = [v - [.008, 0, 0] for v in q]; uv = ((0, 0), (.4, 0), (.4, .6), (0, .6)); g.quad(*qq, 'mw_vetro.dds', uv); g.quad(*[v - [.004, 0, 0] for v in qq[::-1]], 'mw_vetro_int.dds', uv)
+                qq = [v - [.008, 0, 0] for v in q]; uv = ((0, 0), (.4, 0), (.4, .6), (0, .6)); g.quad(*qq, 'mw_vetro.dds', uv); g.quad(*[v - [.004, 0, 0] for v in qq[::-1]], 'mw_vetro_int.dds', uv); fq = [(v[1], 2 - v[2]) for v in q]; g.quad(*[v - [.005, 0, 0] for v in q], 'mw_pioggia.dds', fq); g.quad(*[v - [.015, 0, 0] for v in q[::-1]], 'mw_pioggia.dds', fq[::-1])
                 for k in range(4): m.quad(q[(k + 1) % 4], q[k], qi[k], qi[(k + 1) % 4], BLK)
             else:
                 uu = uv_side(np.array(q), True); m.add(q, [(1, 0, 0)] * 4, uu, [(0, 1, 2), (0, 2, 3)], BODY if b < 2 and lower else 'mw_plastica_nera.dds'); m.quad(*qi[::-1], BLK)
@@ -355,8 +369,8 @@ for n, m in MS.items():
     for v in m.V: v[:, 2] += Z0
     if hasattr(m, 'pv'): m.pv = np.array(m.pv, float) + [0, 0, Z0]
 for n, m in MS.items():
-    if hasattr(m, 'axis') or n.startswith('tergi_'): m.pivot = pivot(m.pv, getattr(m, 'axis', (0, 1, 0)))
-for n in ('finestrino_est', 'finestrino_int'): MS[n].pivot = pivot((0, 5.2, 1.8), (0, 1, 0))
+    if hasattr(m, 'axis') or n.startswith(('tergi_', 'wiperblade_')): m.pivot = pivot(m.pv, getattr(m, 'axis', (0, 1, 0)))
+for n in ('finestrino_est', 'finestrino_int', 'pioggia_fin'): MS[n].pivot = pivot((0, 5.2, 1.8), (0, 1, 0))
 for n in ('porta_1', 'porta_1_vetro', 'porta_2a', 'porta_2a_vetro', 'porta_2p', 'porta_2p_vetro'): MS[n].pivot = pivot((1.25, sum(D1) / 2 if '1' in n else sum(D2) / 2, 1.5), (0, 1, 0))
 for n, sx, ax in (('al', -1, AX0), ('ar', 1, AX0), ('pl', -1, AX1), ('pr', 1, AX1)): MS['ruota_' + n].pivot = pivot((sx * XW[0 if ax > 0 else 1], ax, ZC), (1, 0, 0))
 tot = [0, 0]
